@@ -1,0 +1,6 @@
+# No external packages required.
+# boto3 and botocore are pre-installed in AWS Lambda Python 3.12 runtime.
+# All other modules used (csv, json, hashlib, math, urllib) are Python stdlib.
+#
+# For local testing only:
+# pip install boto3 pytest pytest-cov

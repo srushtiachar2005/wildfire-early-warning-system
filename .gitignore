@@ -1,0 +1,7 @@
+.venv/
+venv/
+env.json
+bp.json
+response.json
+__pycache__/
+.pytest_cache/

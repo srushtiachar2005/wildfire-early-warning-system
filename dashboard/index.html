@@ -1,0 +1,266 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Wildfire Early-Warning Dashboard</title>
+  <style>
+    :root {
+      --fire:  #e84118;
+      --warn:  #fbc531;
+      --safe:  #44bd32;
+      --dark:  #1a1a2e;
+      --panel: #16213e;
+      --card:  #0f3460;
+      --text:  #e0e0e0;
+      --muted: #9090a8;
+    }
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: 'Segoe UI', system-ui, sans-serif; background: var(--dark); color: var(--text); min-height: 100vh; }
+
+    header {
+      background: linear-gradient(135deg, #e84118 0%, #c23616 100%);
+      padding: 1.4rem 2rem;
+      display: flex; align-items: center; justify-content: space-between;
+      box-shadow: 0 4px 24px rgba(232,65,24,.45);
+    }
+    header h1  { font-size: 1.55rem; font-weight: 700; }
+    header p   { font-size: .82rem; opacity: .85; margin-top: 2px; }
+    .refresh-info { text-align: right; font-size: .78rem; opacity: .8; }
+
+    #status-bar {
+      background: var(--panel);
+      padding: .65rem 2rem;
+      display: flex; gap: 2rem; align-items: center;
+      font-size: .83rem;
+      border-bottom: 1px solid rgba(255,255,255,.07);
+    }
+    .dot {
+      display: inline-block; width: 10px; height: 10px;
+      border-radius: 50%; background: var(--safe);
+      margin-right: 6px;
+      animation: blink 2s infinite;
+    }
+    @keyframes blink { 0%,100%{opacity:1} 50%{opacity:.35} }
+
+    main { max-width: 1180px; margin: 2rem auto; padding: 0 1.5rem; }
+
+    .stat-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 1.1rem; margin-bottom: 2rem;
+    }
+    .stat {
+      background: var(--card); border-radius: 12px;
+      padding: 1.2rem 1.5rem;
+      border-left: 4px solid var(--fire);
+    }
+    .stat.ok     { border-color: var(--safe); }
+    .stat.warn   { border-color: var(--warn); }
+    .stat.danger { border-color: var(--fire); }
+    .stat .lbl   { font-size: .75rem; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
+    .stat .val   { font-size: 2.1rem; font-weight: 700; margin-top: .2rem; }
+
+    h2 { font-size: 1rem; text-transform: uppercase; letter-spacing: .06em; color: var(--warn); margin-bottom: 1rem; }
+
+    #alerts { display: grid; gap: 1rem; }
+
+    .alert-card {
+      background: var(--card); border-radius: 12px;
+      padding: 1.2rem 1.5rem;
+      border-left: 4px solid var(--warn);
+      display: flex; justify-content: space-between; gap: 1rem;
+    }
+    .alert-card.high   { border-color: var(--fire); }
+    .alert-card.nominal{ border-color: var(--warn); }
+    .alert-card.low    { border-color: var(--safe); }
+
+    .alert-title  { font-size: .97rem; font-weight: 600; }
+    .alert-detail { font-size: .8rem; color: var(--muted); margin-top: .35rem; line-height: 1.65; }
+
+    .badge {
+      display: inline-block; padding: 3px 11px; border-radius: 20px;
+      font-size: .7rem; font-weight: 700; text-transform: uppercase; white-space: nowrap;
+    }
+    .badge.high    { background: rgba(232,65,24,.22);  color:#ff7675; }
+    .badge.nominal { background: rgba(251,197,49,.22); color:#fdcb6e; }
+    .badge.low     { background: rgba(68,189,50,.22);  color:#55efc4; }
+
+    .maps-btn {
+      display: inline-flex; align-items: center; gap: 5px;
+      background: rgba(232,65,24,.12); color: #ff7675;
+      border: 1px solid rgba(232,65,24,.28); border-radius: 8px;
+      padding: 5px 13px; text-decoration: none;
+      font-size: .76rem; font-weight: 600; margin-top: .55rem;
+      transition: background .18s, color .18s;
+    }
+    .maps-btn:hover { background: rgba(232,65,24,.28); color: #fff; }
+
+    .empty-state { text-align: center; padding: 3.5rem; background: var(--card); border-radius: 12px; }
+    .empty-state .icon { font-size: 3rem; }
+    .empty-state p { margin-top: .5rem; color: var(--muted); }
+
+    .error-banner {
+      background: rgba(232,65,24,.15); border: 1px solid var(--fire);
+      border-radius: 8px; padding: .9rem 1.4rem; margin-bottom: 1.4rem; font-size: .86rem;
+    }
+    footer { text-align: center; padding: 2rem 1rem; font-size: .76rem; color: var(--muted); }
+    footer a { color: var(--warn); text-decoration: none; }
+  </style>
+</head>
+<body>
+
+<header>
+  <div>
+    <h1>&#128293; Wildfire Early-Warning Dashboard</h1>
+    <p>Powered by NASA FIRMS &middot; AWS Lambda &middot; Amazon SNS</p>
+  </div>
+  <div class="refresh-info">
+    Auto-refreshes every 5 min<br/>
+    <span id="countdown">&mdash;</span>
+  </div>
+</header>
+
+<div id="status-bar">
+  <span><span class="dot" id="dot"></span><span id="live-status">Loading&hellip;</span></span>
+  <span>Last run: <strong id="last-updated">&mdash;</strong></span>
+  <span>Run ID: <code id="run-id" style="font-size:.72rem">&mdash;</code></span>
+</div>
+
+<main>
+  <div id="error-box"></div>
+
+  <div class="stat-grid">
+    <div class="stat danger">
+      <div class="lbl">Hotspots Fetched</div>
+      <div class="val" id="s-fetched">&mdash;</div>
+    </div>
+    <div class="stat warn">
+      <div class="lbl">Near Protected Zones</div>
+      <div class="val" id="s-nearby">&mdash;</div>
+    </div>
+    <div class="stat ok">
+      <div class="lbl">New Alerts Sent</div>
+      <div class="val" id="s-alerts">&mdash;</div>
+    </div>
+    <div class="stat">
+      <div class="lbl">System Health</div>
+      <div class="val" id="s-health" style="font-size:1.3rem">&mdash;</div>
+    </div>
+  </div>
+
+  <h2>&#128680; Active Alerts</h2>
+  <div id="alerts">
+    <div class="empty-state">
+      <div class="icon">&#9203;</div>
+      <p>Loading alert data&hellip;</p>
+    </div>
+  </div>
+</main>
+
+<footer>
+  Data: <a href="https://firms.modaps.eosdis.nasa.gov" target="_blank">NASA FIRMS</a>
+  &middot; Infrastructure: AWS Lambda, DynamoDB, SNS, S3
+  &middot; Dashboard hosted on Amazon S3
+</footer>
+
+<script>
+  // â”€â”€ CONFIG â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  // IMPORTANT: Replace with your actual S3 static website URL or CloudFront URL
+  const SUMMARY_URL  = 'https://wildfire-system-data-204924594602.s3.ap-south-1.amazonaws.com/summaries/latest.json';
+  const REFRESH_SECS = 300;
+
+  let cd = REFRESH_SECS;
+
+  // â”€â”€ DATA FETCH â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  async function load() {
+    document.getElementById('error-box').innerHTML = '';
+    try {
+      const res  = await fetch(SUMMARY_URL + '?ts=' + Date.now());
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      const data = await res.json();
+      render(data);
+      setStatus('online');
+    } catch(e) {
+      setStatus('error');
+      document.getElementById('error-box').innerHTML =
+        '<div class="error-banner">&#9888; Failed to load latest data: ' + e.message + '. Retrying&hellip;</div>';
+    }
+  }
+
+  function setStatus(s) {
+    const dot = document.getElementById('dot');
+    const lbl = document.getElementById('live-status');
+    if (s === 'online') { dot.style.background = 'var(--safe)'; lbl.textContent = 'System Online'; }
+    else                { dot.style.background = 'var(--fire)'; lbl.textContent = 'Fetch Error';   }
+  }
+
+  function fmt(iso) {
+    if (!iso) return 'â€”';
+    try {
+      return new Date(iso).toLocaleString('en-US', {
+        month:'short', day:'numeric', hour:'2-digit', minute:'2-digit', timeZoneName:'short'
+      });
+    } catch { return iso; }
+  }
+
+  function render(d) {
+    document.getElementById('s-fetched').textContent = d.hotspots_fetched        ?? 'â€”';
+    document.getElementById('s-nearby').textContent  = d.hotspots_near_protected ?? 'â€”';
+    document.getElementById('s-alerts').textContent  = d.new_alerts_sent         ?? 'â€”';
+    document.getElementById('s-health').textContent  = (d.errors && d.errors.length) ? 'âš ï¸ Error' : 'âœ… OK';
+    document.getElementById('last-updated').textContent = fmt(d.run_time);
+    document.getElementById('run-id').textContent = (d.run_id || 'â€”').substring(0, 22);
+    renderAlerts(d);
+  }
+
+  function renderAlerts(d) {
+    const box    = document.getElementById('alerts');
+    const nearby = d.hotspots_near_protected ?? 0;
+    const sent   = d.new_alerts_sent         ?? 0;
+
+    if (nearby === 0) {
+      box.innerHTML = '<div class="empty-state"><div class="icon">&#9989;</div>' +
+        '<p style="color:var(--safe)">No hotspots detected near protected locations.</p>' +
+        '<p style="font-size:.78rem;margin-top:.4rem">Last checked: ' + fmt(d.run_time) + '</p></div>';
+      return;
+    }
+
+    const level = nearby > 10 ? 'high' : nearby > 3 ? 'nominal' : 'low';
+    box.innerHTML = `
+      <div class="alert-card ${level}">
+        <div>
+          <div class="alert-title">
+            ${nearby} Hotspot${nearby!==1?'s':''} Detected Near Protected Zones
+          </div>
+          <div class="alert-detail">
+            Run ID: ${d.run_id || 'â€”'}<br/>
+            Detection Time: ${fmt(d.run_time)}<br/>
+            New SNS Alerts Sent This Run: <strong>${sent}</strong><br/>
+            ${d.errors?.length ? '&#9888; Errors: ' + d.errors.join(', ') : ''}
+          </div>
+          <a class="maps-btn" href="https://firms.modaps.eosdis.nasa.gov/map/" target="_blank">
+            &#128506; View NASA FIRMS Live Fire Map
+          </a>
+        </div>
+        <div style="display:flex;flex-direction:column;align-items:flex-end;gap:6px">
+          <span class="badge ${level}">${level === 'high' ? 'HIGH ACTIVITY' : level === 'nominal' ? 'ACTIVE' : 'WATCH'}</span>
+          <span style="font-size:.73rem;color:var(--muted)">${new Date().toLocaleDateString('en-US',{month:'short',day:'numeric'})}</span>
+        </div>
+      </div>`;
+  }
+
+  // â”€â”€ COUNTDOWN â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  function tick() {
+    cd--;
+    const m = Math.floor(cd/60), s = cd % 60;
+    document.getElementById('countdown').textContent =
+      'Next refresh: ' + m + ':' + String(s).padStart(2,'0');
+    if (cd <= 0) { cd = REFRESH_SECS; load(); }
+  }
+
+  load();
+  setInterval(tick, 1000);
+</script>
+</body>
+</html>

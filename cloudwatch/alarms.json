@@ -1,0 +1,44 @@
+[
+  {
+    "AlarmName": "WildfireLambdaErrors",
+    "AlarmDescription": "Lambda error count > 0 in a 15-minute window",
+    "MetricName": "Errors",
+    "Namespace": "AWS/Lambda",
+    "Dimensions": [
+      {
+        "Name": "FunctionName",
+        "Value": "wildfire-early-warning"
+      }
+    ],
+    "Statistic": "Sum",
+    "Period": 900,
+    "Threshold": 1,
+    "ComparisonOperator": "GreaterThanOrEqualToThreshold",
+    "EvaluationPeriods": 1,
+    "AlarmActions": [
+      "arn:aws:sns:us-east-1:ACCOUNT_ID:wildfire-alerts-topic"
+    ],
+    "TreatMissingData": "notBreaching"
+  },
+  {
+    "AlarmName": "WildfireLambdaDurationHigh",
+    "AlarmDescription": "Lambda max duration > 90s (approaching 120s timeout)",
+    "MetricName": "Duration",
+    "Namespace": "AWS/Lambda",
+    "Dimensions": [
+      {
+        "Name": "FunctionName",
+        "Value": "wildfire-early-warning"
+      }
+    ],
+    "Statistic": "Maximum",
+    "Period": 900,
+    "Threshold": 90000,
+    "ComparisonOperator": "GreaterThanOrEqualToThreshold",
+    "EvaluationPeriods": 1,
+    "AlarmActions": [
+      "arn:aws:sns:us-east-1:ACCOUNT_ID:wildfire-alerts-topic"
+    ],
+    "TreatMissingData": "notBreaching"
+  }
+]

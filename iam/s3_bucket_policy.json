@@ -1,0 +1,19 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "PublicReadDashboard",
+      "Effect": "Allow",
+      "Principal": "*",
+      "Action": "s3:GetObject",
+      "Resource": "arn:aws:s3:::wildfire-system-data-ACCOUNT_ID/dashboard/*"
+    },
+    {
+      "Sid": "PublicReadLatestSummary",
+      "Effect": "Allow",
+      "Principal": "*",
+      "Action": "s3:GetObject",
+      "Resource": "arn:aws:s3:::wildfire-system-data-ACCOUNT_ID/summaries/latest.json"
+    }
+  ]
+}

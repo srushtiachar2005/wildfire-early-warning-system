@@ -1,0 +1,16 @@
+{
+  "Name": "wildfire-15min-trigger",
+  "ScheduleExpression": "rate(15 minutes)",
+  "State": "ENABLED",
+  "Description": "Triggers wildfire Lambda every 15 minutes to fetch NASA FIRMS data",
+  "Targets": [
+    {
+      "Id": "wildfire-lambda-target",
+      "Arn": "arn:aws:lambda:us-east-1:ACCOUNT_ID:function:wildfire-early-warning",
+      "RetryPolicy": {
+        "MaximumRetryAttempts": 2,
+        "MaximumEventAgeInSeconds": 900
+      }
+    }
+  ]
+}
